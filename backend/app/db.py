@@ -8,14 +8,25 @@ from typing import Any
 
 from .config import settings
 
+# Keep a single connection when DATABASE_URL is sqlite:///:memory: so schema
+# and data persist across repository calls within the same process.
+_memory_conn: sqlite3.Connection | None = None
+
 
 def _connect() -> sqlite3.Connection:
+    global _memory_conn
     url = settings.database_url
     if not url.startswith("sqlite:///"):
-        raise RuntimeError("This compact build currently requires SQLite. Set DATABASE_URL to sqlite:///./data/topic14.db.")
+        raise RuntimeError(
+            "This compact build currently requires SQLite. Set DATABASE_URL to sqlite:///./data/topic14.db."
+        )
     filename = url.removeprefix("sqlite:///")
-    if filename != ":memory:":
-        Path(filename).parent.mkdir(parents=True, exist_ok=True)
+    if filename == ":memory:":
+        if _memory_conn is None:
+            _memory_conn = sqlite3.connect(":memory:", timeout=10, check_same_thread=False)
+            _memory_conn.row_factory = sqlite3.Row
+        return _memory_conn
+    Path(filename).parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(filename, timeout=10)
     con.row_factory = sqlite3.Row
     return con

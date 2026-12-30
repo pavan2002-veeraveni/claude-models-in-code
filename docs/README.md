@@ -10,7 +10,7 @@ Complete engineering, testing, and operational documentation for the **Topic 14 
 | [Codebase Reference](./codebase.md) | Repository directory layout, file-by-file module responsibilities, pinned dependencies (`requirements.txt`), and environment configuration matrix. |
 | [Implementation Guide](./implementation.md) | Task-by-task implementation of all five Topic 14 tasks (SDK setup, Tool use, Stop reasons, Long context, Cross-vendor diff), centralized guardrails, trace events, and frontend behavior. |
 | [Execution Guide](./execution.md) | Local Python setup, PowerShell/Bash environment variable setup, running locally or in Docker, runnable API commands for every task, and troubleshooting. |
-| [Testing & Results](./testing-and-results.md) | Test strategy, full catalog of all 35 automated tests, actual `pytest` output, secret-scan result, Docker smoke-test result, and Topic 14 rubric evaluation matrix. |
+| [Testing & Results](./testing-and-results.md) | Test strategy, full catalog of all 58 automated tests (unit + integration), actual `pytest` output, secret-scan result, Docker smoke-test result, and Topic 14 rubric evaluation matrix. |
 | [Deployment & CI/CD](./deployment-and-cicd.md) | Multi-stage `Dockerfile` design, `.dockerignore` hygiene, and the single GitHub Actions pipeline (`.github/workflows/ci-cd.yml`). |
 
 ## Project Quick Facts
@@ -19,5 +19,5 @@ Complete engineering, testing, and operational documentation for the **Topic 14 
 - **Model SDKs:** Anthropic `0.49.0`, OpenAI `1.68.2`
 - **Frontend:** Vanilla HTML5, CSS3, ES JavaScript (no build step, no `node_modules`)
 - **Database & Artifacts:** SQLite (`./data/topic14.db` relative to `backend/`) + JSON artifacts (`./artifacts/<run_id>.json` relative to repo root)
-- **Automated Tests:** `35 passed, 1 warning` (`pytest -v`)
+- **Automated Tests:** `58 passed, 1 warning` (`pytest -v` across `test_app.py` and `test_units.py`)
 - **Container:** Non-root user (`appuser`, UID `10001`), port `8000`, stdlib `HEALTHCHECK` on `/api/health`

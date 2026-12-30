@@ -26,7 +26,8 @@ topic14-assessment-lab/
 │   │   ├── tasks.py               # Task catalog, 10 prompts, demo & live task orchestrator
 │   │   └── tools.py               # Allow-listed word_count tool & bounded tool-use loop
 │   ├── tests/
-│   │   └── test_app.py            # 33 isolated pytest unit & API integration tests
+│   │   ├── test_app.py            # 35 isolated API & task integration tests
+│   │   └── test_units.py          # 23 focused unit tests (guardrails, providers, db, edge paths)
 │   └── traces/
 │       ├── sdk-demo.json          # Sample simulated SDK trace
 │       ├── stop-reason-demo.json  # Sample simulated stop-reason trace
@@ -58,7 +59,8 @@ topic14-assessment-lab/
 
 | File | Size | Primary Responsibility |
 |---|---:|---|
-| `tests/test_app.py` | 24,316 B | 33 pytest tests using isolated `tmp_path` SQLite DB and artifact directories; covers API contract, all 5 tasks (success + failure), all guardrails, secret redaction, and source secret scanning. |
+| `tests/test_app.py` | 24,316 B | 35 pytest integration tests using isolated `tmp_path` SQLite DB and artifact directories; covers API contract, CLI, all 5 tasks (success + failure), guardrails, secret redaction, and source secret scanning. |
+| `tests/test_units.py` | Unit suite | 23 focused unit tests covering `guardrails.py`, `providers.py`, `db.py` (including `:memory:` SQLite), `word_count` edge cases, multi-tool turns, and error/quarantine edge branches. |
 | `traces/sdk-demo.json` | 259 B | Simulated trace showing top-level `system` parameter validation. |
 | `traces/stop-reason-demo.json` | 411 B | Simulated trace showing `end_turn`, `max_tokens`, and `tool_use` branches. |
 | `traces/tool-demo.json` | 275 B | Simulated trace showing matching `tool_use_id` linkage for `word_count`. |

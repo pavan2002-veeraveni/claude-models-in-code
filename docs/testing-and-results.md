@@ -4,11 +4,11 @@
 
 Testing is layered across four checks:
 1. **Static & syntax verification:** Python bytecode compilation (`compileall`), JavaScript syntax check (`node --check frontend/app.js`), YAML parsing of `.github/workflows/ci-cd.yml`, and JSON validation of `backend/traces/*.json`.
-2. **Unit & API integration tests (`backend/tests/test_app.py`):** 35 pytest tests executed against an isolated per-test `tmp_path` SQLite database and artifact directory (zero side effects on local runtime data).
+2. **Unit & API integration tests (`backend/tests/test_app.py` + `backend/tests/test_units.py`):** 58 pytest tests (35 integration + 23 unit) executed against isolated `tmp_path` / `:memory:` SQLite databases and artifact directories (zero side effects on local runtime data).
 3. **Security & hygiene checks:** Secret-redaction tests, path-traversal artifact test, and an automated regex scan confirming zero hardcoded API keys in `backend/app/`, `backend/traces/`, and `frontend/`.
 4. **Container end-to-end smoke test:** Docker image built from `Dockerfile`, verified non-root UID, and probed over HTTP for `/`, `/api/health`, `/api/tasks`, `POST /api/runs`, and `/api/runs/{id}/artifact`.
 
-## 2. Test Case Catalog (35 Tests)
+## 2. Test Case Catalog (58 Tests)
 
 | Category | Test Name | Verifies |
 |---|---|---|
@@ -43,6 +43,19 @@ Testing is layered across four checks:
 | Security | `test_no_hardcoded_api_keys_in_source_or_frontend` | Static scan finds zero API key literals across app, traces, and frontend |
 | CLI | `test_cli_runs_demo_task_and_writes_artifact` | `python -m app.cli` executes task and persists JSON artifact |
 | CLI | `test_cli_missing_document_file_returns_error` | Missing `--document-file` returns exit code `2` with clear error |
+| Unit — Guardrails | `test_estimate_tokens` (5 cases) | Exact boundary rounding for `""`, `"a"`, `"abcd"`, `"abcde"`, 100k doc |
+| Unit — Guardrails | `test_enforce_token_budget_pass_and_reject` | In-budget pass and over-budget `budget_rejected` trace |
+| Unit — Guardrails | `test_validate_model_text_rejects_invalid` (5 cases) & `_accepts_non_empty` | Rejects `None`, `int`, `""`, whitespace, `dict`; accepts valid text |
+| Unit — Guardrails | `test_error_classification_and_redaction_truncation` | Transient vs. timeout classification & 500-char redacted truncation |
+| Unit — Guardrails | `test_calculate_cost_usd_edge_cases` | `None` handling, zero tokens, exact per-MTok USD math |
+| Unit — Providers | `test_anthropic_and_openai_clients_require_keys_and_set_timeout` | Missing-key failure + `timeout` and `max_retries=0` verified |
+| Unit — Providers | `test_claude_text_concatenates_text_blocks_and_uses_top_level_system` | Top-level `system`, multi-block text join, non-text block ignored |
+| Unit — Providers | `test_openai_text_handles_usage_and_missing_status` | `instructions=system`, `usage=None`, default `stop_reason="completed"` |
+| Unit — DB | `test_db_crud_and_rejects_non_sqlite` & `test_db_supports_in_memory_sqlite` | Full CRUD, missing ID, non-SQLite rejection, and `:memory:` persistence |
+| Unit — Edge paths | `test_word_count_whitespace_edge_cases` | Empty, whitespace-only, tabs/newlines |
+| Unit — Edge paths | `test_tool_agent_edge_branches` | Non-string prompt, multi-tool turn, `max_tokens`, `refusal`, empty `end_turn` |
+| Unit — Edge paths | `test_task_edge_cases_and_unknown_task` | Unknown task, stop failure, long-context failure & missing-usage quarantine |
+| Unit — API/CLI | `test_list_runs_endpoint_and_cli_live_failure_exit_code` | `GET /api/runs` + CLI live failure exit code `1` with secret redaction |
 
 ## 3. Actual Test Execution Output
 
@@ -53,7 +66,7 @@ Command run from `topic14-assessment-lab/backend`:
 platform win32 -- Python 3.13.15, pytest-8.3.5, pluggy-1.7.0
 rootdir: .../topic14-assessment-lab/backend
 plugins: anyio-4.17.0
-collected 35 items
+collected 58 items
 
 tests/test_app.py::test_health_and_tasks PASSED                          [  3%]
 tests/test_app.py::test_frontend_served_at_root PASSED                   [  6%]
@@ -89,9 +102,32 @@ tests/test_app.py::test_call_stops_after_two_attempts_on_persistent_rate_limit P
 tests/test_app.py::test_secret_redaction_strips_api_keys_and_bearer_tokens PASSED [ 96%]
 tests/test_app.py::test_no_hardcoded_api_keys_in_source_or_frontend PASSED [ 94%]
 tests/test_app.py::test_cli_runs_demo_task_and_writes_artifact PASSED    [ 97%]
-tests/test_app.py::test_cli_missing_document_file_returns_error PASSED   [100%]
+tests/test_app.py::test_cli_missing_document_file_returns_error PASSED   [ 60%]
+tests/test_units.py::test_estimate_tokens[empty] PASSED                  [ 62%]
+tests/test_units.py::test_estimate_tokens[single] PASSED                 [ 63%]
+tests/test_units.py::test_estimate_tokens[exact-four] PASSED             [ 65%]
+tests/test_units.py::test_estimate_tokens[five-chars] PASSED             [ 67%]
+tests/test_units.py::test_estimate_tokens[100k-doc] PASSED               [ 68%]
+tests/test_units.py::test_enforce_token_budget_pass_and_reject PASSED    [ 70%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[None] PASSED [ 72%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[123] PASSED [ 74%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[] PASSED   [ 75%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[   \n\t  ] PASSED [ 77%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[bad_value4] PASSED [ 79%]
+tests/test_units.py::test_validate_model_text_accepts_non_empty PASSED   [ 81%]
+tests/test_units.py::test_error_classification_and_redaction_truncation PASSED [ 82%]
+tests/test_units.py::test_calculate_cost_usd_edge_cases PASSED           [ 84%]
+tests/test_units.py::test_anthropic_and_openai_clients_require_keys_and_set_timeout PASSED [ 86%]
+tests/test_units.py::test_claude_text_concatenates_text_blocks_and_uses_top_level_system PASSED [ 87%]
+tests/test_units.py::test_openai_text_handles_usage_and_missing_status PASSED [ 89%]
+tests/test_units.py::test_db_crud_and_rejects_non_sqlite PASSED          [ 91%]
+tests/test_units.py::test_db_supports_in_memory_sqlite PASSED            [ 93%]
+tests/test_units.py::test_word_count_whitespace_edge_cases PASSED        [ 94%]
+tests/test_units.py::test_tool_agent_edge_branches PASSED                [ 96%]
+tests/test_units.py::test_task_edge_cases_and_unknown_task PASSED        [ 98%]
+tests/test_units.py::test_list_runs_endpoint_and_cli_live_failure_exit_code PASSED [100%]
 
-======================== 35 passed, 1 warning in 5.33s ========================
+======================== 58 passed, 1 warning in 5.91s ========================
 ```
 
 *(Warning is an upstream Starlette/anyio `BlockingPortal` deprecation notice inside `starlette.testclient`.)*

@@ -68,7 +68,7 @@ python -m pytest -v
 platform win32 -- Python 3.13.15, pytest-8.3.5, pluggy-1.7.0
 rootdir: .../topic14-assessment-lab/backend
 plugins: anyio-4.17.0
-collected 35 items
+collected 58 items
 
 tests/test_app.py::test_health_and_tasks PASSED                          [  2%]
 tests/test_app.py::test_frontend_served_at_root PASSED                   [  5%]
@@ -104,9 +104,32 @@ tests/test_app.py::test_call_stops_after_two_attempts_on_persistent_rate_limit P
 tests/test_app.py::test_secret_redaction_strips_api_keys_and_bearer_tokens PASSED [ 91%]
 tests/test_app.py::test_no_hardcoded_api_keys_in_source_or_frontend PASSED [ 94%]
 tests/test_app.py::test_cli_runs_demo_task_and_writes_artifact PASSED    [ 97%]
-tests/test_app.py::test_cli_missing_document_file_returns_error PASSED   [100%]
+tests/test_app.py::test_cli_missing_document_file_returns_error PASSED   [ 60%]
+tests/test_units.py::test_estimate_tokens[empty] PASSED                  [ 62%]
+tests/test_units.py::test_estimate_tokens[single] PASSED                 [ 63%]
+tests/test_units.py::test_estimate_tokens[exact-four] PASSED             [ 65%]
+tests/test_units.py::test_estimate_tokens[five-chars] PASSED             [ 67%]
+tests/test_units.py::test_estimate_tokens[100k-doc] PASSED               [ 68%]
+tests/test_units.py::test_enforce_token_budget_pass_and_reject PASSED    [ 70%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[None] PASSED [ 72%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[123] PASSED [ 74%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[] PASSED   [ 75%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[   \n\t  ] PASSED [ 77%]
+tests/test_units.py::test_validate_model_text_rejects_invalid[bad_value4] PASSED [ 79%]
+tests/test_units.py::test_validate_model_text_accepts_non_empty PASSED   [ 81%]
+tests/test_units.py::test_error_classification_and_redaction_truncation PASSED [ 82%]
+tests/test_units.py::test_calculate_cost_usd_edge_cases PASSED           [ 84%]
+tests/test_units.py::test_anthropic_and_openai_clients_require_keys_and_set_timeout PASSED [ 86%]
+tests/test_units.py::test_claude_text_concatenates_text_blocks_and_uses_top_level_system PASSED [ 87%]
+tests/test_units.py::test_openai_text_handles_usage_and_missing_status PASSED [ 89%]
+tests/test_units.py::test_db_crud_and_rejects_non_sqlite PASSED          [ 91%]
+tests/test_units.py::test_db_supports_in_memory_sqlite PASSED            [ 93%]
+tests/test_units.py::test_word_count_whitespace_edge_cases PASSED        [ 94%]
+tests/test_units.py::test_tool_agent_edge_branches PASSED                [ 96%]
+tests/test_units.py::test_task_edge_cases_and_unknown_task PASSED        [ 98%]
+tests/test_units.py::test_list_runs_endpoint_and_cli_live_failure_exit_code PASSED [100%]
 
-======================== 35 passed, 1 warning in 5.33s ========================
+======================== 58 passed, 1 warning in 5.91s ========================
 ```
 
 ### Secret Hygiene Check
@@ -129,6 +152,7 @@ The app has no authentication and is intended for local use. Add authentication,
 - Fixed `comparison` so total/partial vendor outages are never reported as fully successful live runs, and added `markdown_table`, `match_rate`, `difference_rate`, and `latency_delta_ms`.
 - Added `backend/app/cli.py` so every task is runnable via a single documented terminal command without manual API crafting.
 - Hardened artifact downloads against path traversal and updated `.dockerignore` (`**/.venv/`) to reduce Docker build context from ~40 MB to <70 KB.
+- Fixed `sqlite:///:memory:` persistence in `backend/app/db.py` by reusing a single connection for in-memory URLs and added direct unit test suite `backend/tests/test_units.py` (bringing total tests from 35 to 58).
 
 ## Assessment reflection
 
@@ -141,7 +165,7 @@ Key engineering trade-offs and limitations remain transparent. Character-based t
 ## Demo and publication checklist
 
 1. Configure provider keys in the server environment, then demonstrate a live SDK call, tool cycle, stop branch, long document usage/cost, and 10-prompt comparison.
-2. Show automated test output (`35 passed`) and open at least three trace/artifact records.
+2. Show automated test output (`58 passed`) and open at least three trace/artifact records.
 3. State clearly which examples are simulated and which are live; never show a key.
 4. Publish the repository and video only after reviewing and removing local/private data and confirming the public artifacts are safe.
 
