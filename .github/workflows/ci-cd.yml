@@ -1,0 +1,265 @@
+name: Topic 14 Assessment Lab CI/CD
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Backend CI: compile check, trace JSON validation, and pytest suite
+  # ---------------------------------------------------------------------------
+  backend-ci:
+    name: Backend Tests & Validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: sqlite:///./data/topic14-ci.db
+      ARTIFACT_DIR: artifacts
+      # Provider keys are intentionally unset in CI so tests run offline safely.
+      ANTHROPIC_API_KEY: ""
+      OPENAI_API_KEY: ""
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Python bytecode syntax check
+        run: python -m compileall -q app tests
+
+      - name: Validate sample trace JSON files
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+
+          traces = sorted(Path("traces").glob("*.json"))
+          assert traces, "Expected sample traces under backend/traces/"
+          for trace in traces:
+              data = json.loads(trace.read_text(encoding="utf-8"))
+              assert isinstance(data, (dict, list)), f"Unexpected JSON root in {trace}"
+          print(f"Validated {len(traces)} trace files.")
+          EOF
+
+      - name: Run pytest suite
+        run: python -m pytest -v
+
+  # ---------------------------------------------------------------------------
+  # 2. Frontend CI: static asset presence & JavaScript syntax validation
+  #    (Frontend is vanilla HTML/CSS/JS with no package.json or build step.)
+  # ---------------------------------------------------------------------------
+  frontend-ci:
+    name: Frontend Static Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Verify frontend assets exist
+        run: |
+          test -f frontend/index.html
+          test -f frontend/styles.css
+          test -f frontend/app.js
+
+      - name: Check JavaScript syntax
+        run: node --check frontend/app.js
+
+  # ---------------------------------------------------------------------------
+  # 3. Docker Build, Container Smoke Test & Security Scan
+  # ---------------------------------------------------------------------------
+  docker-ci:
+    name: Docker Build & Smoke Test
+    runs-on: ubuntu-latest
+    needs: [backend-ci, frontend-ci]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          tags: topic14-assessment-lab:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run container and verify API + frontend end-to-end
+        run: |
+          set -euo pipefail
+          docker run -d --name topic14-smoke -p 8000:8000 \
+            -e DATABASE_URL="sqlite:///./data/topic14.db" \
+            -e ARTIFACT_DIR="artifacts" \
+            topic14-assessment-lab:ci
+
+          cleanup() {
+            local status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "::group::Container logs"
+              docker logs topic14-smoke || true
+              echo "::endgroup::"
+            fi
+            docker rm -f topic14-smoke >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          echo "Waiting for /api/health..."
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          python3 - <<'EOF'
+          import json
+          import urllib.request
+
+          base = "http://127.0.0.1:8000"
+
+          # 1. Static frontend served at /
+          with urllib.request.urlopen(f"{base}/", timeout=5) as r:
+              assert r.status == 200
+              html = r.read().decode("utf-8")
+              assert "Topic 14" in html, "Frontend index.html missing expected title"
+
+          # 2. Health endpoint
+          with urllib.request.urlopen(f"{base}/api/health", timeout=5) as r:
+              assert r.status == 200
+              health = json.loads(r.read().decode("utf-8"))
+              assert health["status"] == "ok"
+              assert health["service"] == "topic14-assessment-lab"
+
+          # 3. Tasks catalog
+          with urllib.request.urlopen(f"{base}/api/tasks", timeout=5) as r:
+              assert r.status == 200
+              tasks = [t["id"] for t in json.loads(r.read().decode("utf-8"))["tasks"]]
+              assert tasks == ["sdk", "tools", "stop", "long_context", "comparison"], tasks
+
+          # 4. Demo run execution + tool ID linkage
+          payload = json.dumps({"task": "tools", "mode": "demo", "prompt": "smoke test"}).encode("utf-8")
+          req = urllib.request.Request(
+              f"{base}/api/runs",
+              data=payload,
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=10) as r:
+              assert r.status == 200
+              run = json.loads(r.read().decode("utf-8"))["run"]
+              assert run["status"] == "completed"
+              res = run["result"]
+              assert res["status"] == "simulated"
+              assert res["tool_result"]["tool_use_id"] == res["tool_use"]["id"]
+
+          # 5. Persisted artifact download
+          run_id = run["id"]
+          with urllib.request.urlopen(f"{base}/api/runs/{run_id}/artifact", timeout=5) as r:
+              assert r.status == 200
+              artifact = json.loads(r.read().decode("utf-8"))
+              assert artifact["run_id"] == run_id
+
+          print("Container smoke tests passed successfully.")
+          EOF
+
+      - name: Verify container runs as non-root user
+        run: |
+          UID_VAL="$(docker run --rm --entrypoint id topic14-assessment-lab:ci -u)"
+          echo "Container UID: ${UID_VAL}"
+          test "${UID_VAL}" != "0"
+
+      - name: Scan Docker image for vulnerabilities (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: topic14-assessment-lab:ci
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          # Report findings without blocking builds on transient base-image CVEs.
+          exit-code: "0"
+
+  # ---------------------------------------------------------------------------
+  # 4. CD: Publish multi-arch image to GitHub Container Registry on main / tags
+  # ---------------------------------------------------------------------------
+  publish:
+    name: Publish Image to GHCR
+    runs-on: ubuntu-latest
+    needs: [docker-ci]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags & labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

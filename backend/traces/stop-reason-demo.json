@@ -1,0 +1,10 @@
+{
+  "run_id": "sample-stop-demo",
+  "task": "stop",
+  "mode": "simulated",
+  "events": [
+    {"event": "stop_reason_branch", "stop_reason": "end_turn", "branch": "return validated text"},
+    {"event": "stop_reason_branch", "stop_reason": "max_tokens", "branch": "return incomplete status"},
+    {"event": "stop_reason_branch", "stop_reason": "tool_use", "branch": "execute registered tool and continue"}
+  ]
+}

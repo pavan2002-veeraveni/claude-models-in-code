@@ -1,0 +1,39 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python caches & virtual environments
+.venv/
+**/.venv/
+venv/
+**/venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+**/.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime data & generated artifacts (keep sample traces)
+backend/data/
+artifacts/*.json
+backend/artifacts/*.json
+!backend/traces/*.json
+
+# VCS, editor & OS metadata
+.git/
+.github/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Docs & local scratch
+*.md
+Dockerfile*
+.dockerignore
+node_modules/
+dist/

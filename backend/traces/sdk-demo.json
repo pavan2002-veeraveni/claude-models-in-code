@@ -1,0 +1,9 @@
+{
+  "run_id": "sample-sdk-demo",
+  "task": "sdk",
+  "mode": "simulated",
+  "events": [
+    {"event": "mode", "mode": "simulated", "notice": "No provider API was called."},
+    {"event": "validation", "result": "passed", "system_parameter": "top-level"}
+  ]
+}

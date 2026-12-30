@@ -1,0 +1,9 @@
+{
+  "run_id": "sample-tool-demo",
+  "task": "tools",
+  "mode": "simulated",
+  "events": [
+    {"event": "tool_use", "tool_use_id": "toolu_demo_01", "name": "word_count", "input_valid": true},
+    {"event": "tool_result", "tool_use_id": "toolu_demo_01", "content": "5"}
+  ]
+}
