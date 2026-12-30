@@ -260,6 +260,22 @@ def test_db_supports_in_memory_sqlite(monkeypatch):
     monkeypatch.setattr(db, "_memory_conn", None)
 
 
+def test_config_env_parsers_handle_empty_and_invalid(monkeypatch):
+    monkeypatch.delenv("TEST_INT_VAR", raising=False)
+    assert config._env_int("TEST_INT_VAR", 5, minimum=1) == 5
+    monkeypatch.setenv("TEST_INT_VAR", "   ")
+    assert config._env_int("TEST_INT_VAR", 5, minimum=1) == 5
+    monkeypatch.setenv("TEST_INT_VAR", "0")
+    with pytest.raises(ValueError, match=">="):
+        config._env_int("TEST_INT_VAR", 5, minimum=1)
+
+    monkeypatch.setenv("TEST_FLOAT_VAR", "")
+    assert config._env_float("TEST_FLOAT_VAR", 20.0, minimum=0.1) == 20.0
+    monkeypatch.setenv("TEST_FLOAT_VAR", "-1")
+    with pytest.raises(ValueError, match=">="):
+        config._env_float("TEST_FLOAT_VAR", 20.0, minimum=0.1)
+
+
 # ---------------------------------------------------------------------------
 # Tool agent & task edge-case unit tests
 # ---------------------------------------------------------------------------

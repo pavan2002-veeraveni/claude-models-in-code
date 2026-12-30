@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -13,7 +15,8 @@ from .config import settings
 _memory_conn: sqlite3.Connection | None = None
 
 
-def _connect() -> sqlite3.Connection:
+@contextmanager
+def _connect() -> Iterator[sqlite3.Connection]:
     global _memory_conn
     url = settings.database_url
     if not url.startswith("sqlite:///"):
@@ -25,11 +28,17 @@ def _connect() -> sqlite3.Connection:
         if _memory_conn is None:
             _memory_conn = sqlite3.connect(":memory:", timeout=10, check_same_thread=False)
             _memory_conn.row_factory = sqlite3.Row
-        return _memory_conn
+        with _memory_conn:
+            yield _memory_conn
+        return
     Path(filename).parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(filename, timeout=10)
     con.row_factory = sqlite3.Row
-    return con
+    try:
+        with con:
+            yield con
+    finally:
+        con.close()
 
 
 def init_db() -> None:
