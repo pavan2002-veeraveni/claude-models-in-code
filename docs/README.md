@@ -6,6 +6,7 @@ Complete engineering, testing, and operational documentation for the **Topic 14 
 
 | Document | Contents |
 |---|---|
+| [Complete Project Document](../PROJECT_DOCUMENT.md) | Single assessor-ready end-to-end document covering planning, architecture, data model, API, function calling, guardrails, testing, verified results, reflection, and submission checklist. |
 | [System Design](./system-design.md) | High-level architecture, component and sequence diagrams (Mermaid), SQLite schema (ER diagram), REST API contract, data flow, and security boundaries. |
 | [Codebase Reference](./codebase.md) | Repository directory layout, file-by-file module responsibilities, pinned dependencies (`requirements.txt`), and environment configuration matrix. |
 | [Implementation Guide](./implementation.md) | Task-by-task implementation of all five Topic 14 tasks (SDK setup, Tool use, Stop reasons, Long context, Cross-vendor diff), centralized guardrails, trace events, and frontend behavior. |
